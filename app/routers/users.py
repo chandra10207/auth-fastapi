@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.database import get_db
 from app.models.user import User
-from app.schemas.user import UserResponse, UserUpdate, PasswordChange, MessageResponse
+from app.schemas.user import UserResponse, UserUpdate, PasswordChange, MessageResponse, AdminPasswordReset
 from app.core.security import verify_password, hash_password
 from app.core.dependencies import get_current_active_user, get_current_superuser
 
@@ -120,3 +120,46 @@ async def delete_user(user_id: str, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     await db.delete(user)
     return MessageResponse(message=f"User {user_id} deleted")
+
+
+@router.patch(
+    "/{user_id}",
+    response_model=UserResponse,
+    summary="[Admin] Update a user",
+    dependencies=[Depends(get_current_superuser)],
+)
+async def admin_update_user(user_id: str, payload: UserUpdate, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    if payload.email and payload.email != user.email:
+        existing = await db.execute(select(User).where(User.email == payload.email))
+        if existing.scalar_one_or_none():
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already in use")
+        user.email = payload.email
+
+    if payload.full_name is not None:
+        user.full_name = payload.full_name
+
+    await db.flush()
+    await db.refresh(user)
+    return user
+
+
+@router.post(
+    "/{user_id}/reset-password",
+    response_model=MessageResponse,
+    summary="[Admin] Reset a user's password",
+    dependencies=[Depends(get_current_superuser)],
+)
+async def admin_reset_password(user_id: str, payload: AdminPasswordReset, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    user.hashed_password = hash_password(payload.new_password)
+    await db.flush()
+    return MessageResponse(message="Password reset successfully")
