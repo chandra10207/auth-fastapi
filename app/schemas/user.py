@@ -4,6 +4,7 @@ import re
 
 
 # ── Request schemas ────────────────────────────────────────────────────────────
+_BCRYPT_MAX_PASSWORD_BYTES = 72
 
 class UserRegister(BaseModel):
     username: str
@@ -24,6 +25,8 @@ class UserRegister(BaseModel):
     @field_validator("password")
     @classmethod
     def validate_password(cls, v: str) -> str:
+        if len(v.encode("utf-8")) > _BCRYPT_MAX_PASSWORD_BYTES:
+            raise ValueError("Password is too long (max 72 bytes for bcrypt)")
         if len(v) < 8:
             raise ValueError("Password must be at least 8 characters")
         if not re.search(r"[A-Z]", v):
@@ -47,6 +50,8 @@ class PasswordChange(BaseModel):
     @field_validator("new_password")
     @classmethod
     def validate_new_password(cls, v: str) -> str:
+        if len(v.encode("utf-8")) > _BCRYPT_MAX_PASSWORD_BYTES:
+            raise ValueError("Password is too long (max 72 bytes for bcrypt)")
         if len(v) < 8:
             raise ValueError("Password must be at least 8 characters")
         if not re.search(r"[A-Z]", v):

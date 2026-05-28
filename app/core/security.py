@@ -13,10 +13,17 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds
 ACCESS_TOKEN_TYPE = "access"
 REFRESH_TOKEN_TYPE = "refresh"
 
+_BCRYPT_MAX_PASSWORD_BYTES = 72
+
 
 # ── Password helpers ───────────────────────────────────────────────────────────
 
 def hash_password(plain: str) -> str:
+    if len(plain.encode("utf-8")) > _BCRYPT_MAX_PASSWORD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Password is too long (max 72 bytes for bcrypt)",
+        )
     return pwd_context.hash(plain)
 
 

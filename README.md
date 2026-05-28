@@ -121,6 +121,35 @@ curl -X POST http://localhost:8000/api/v1/users/me/change-password \
 - At least one uppercase letter
 - At least one lowercase letter
 - At least one digit
+- Password length is limited by bcrypt to **72 bytes**
+
+---
+
+## Create the first superuser (admin)
+
+The public `/auth/register` endpoint does **not** allow creating superusers. Create the initial admin account using the CLI script below, then use the admin endpoints.
+
+```bash
+# Ensure DATABASE_URL is set (from .env) and the DB is reachable
+source .venv/bin/activate
+
+python -m app.scripts.create_superuser \
+  --username superadmin \
+  --email chandra10207@gmail.com \
+  --password 'P@ssword12345' \
+  --full-name 'Chandra Pandey'
+```
+
+If the user already exists (e.g. you registered normally), promote them:
+
+```bash
+python -m app.scripts.create_superuser \
+  --username superadmin \
+  --email chandra10207@gmail.com \
+  --password 'P@ssword12345' \
+  --full-name 'Chandra Pandey' \
+  --promote-existing
+```
 
 ## Token Details
 | Token | Default Lifetime | Configurable via |
